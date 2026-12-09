@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Reply Rating Study</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1f2430; --muted: #6b7180; --line: #e6e2d8;
+    --accent: #3d6b5f; --accent-soft: #e4efe9; --accent-ink: #ffffff;
+    --client: #eef0f6; --warn: #8a5a12; --warn-soft: #fbf1df;
+    --a: #3d6b5f; --b: #5b5f9e; --c: #9a5b3c;
+    --radius: 16px; --shadow: 0 1px 2px rgba(20,24,40,.06), 0 4px 16px rgba(20,24,40,.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px 120px; }
+  .hidden { display: none !important; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 8px 0 8px; letter-spacing: -.01em; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px; margin: 14px 0; }
+  .btn { border: 0; border-radius: 999px; padding: 14px 22px; background: var(--accent); color: var(--accent-ink);
+    font-weight: 600; min-height: 48px; transition: transform .08s ease, opacity .2s; }
+  .btn:active { transform: scale(.98); }
+  .btn[disabled] { opacity: .35; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+  .btn.block { width: 100%; }
+  input[type=text], input[type=password] { width: 100%; padding: 14px 16px; border: 1.5px solid var(--line);
+    border-radius: 12px; font: inherit; background: #fff; margin: 6px 0 14px; }
+  input:focus, button:focus-visible { outline: 3px solid #9cc3b6; outline-offset: 2px; }
+  label { font-weight: 600; font-size: .95rem; }
+  .err { color: #a4262c; min-height: 1.4em; font-size: .95rem; }
+
+  /* top bar */
+  .top { position: sticky; top: 0; z-index: 5; background: rgba(246,244,239,.94); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line); }
+  .top .in { max-width: 760px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
+  .bar { flex: 1; height: 10px; background: #e8e4da; border-radius: 99px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #5d9a88, var(--accent));
+    border-radius: 99px; transition: width .5s ease; }
+  .count { font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); white-space: nowrap; }
+  .sync { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+  .iconbtn { background: none; border: 0; padding: 8px; border-radius: 10px; font-size: .9rem; color: var(--muted); }
+
+  /* session picker */
+  .sessions { display: grid; gap: 14px; }
+  .session { text-align: left; border: 1.5px solid var(--line); background: var(--card); border-radius: var(--radius);
+    padding: 18px; box-shadow: var(--shadow); width: 100%; }
+  .session .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .session .title { font-weight: 700; font-size: 1.05rem; }
+  .ring { --p: 0; width: 54px; height: 54px; border-radius: 50%; flex: none;
+    background: conic-gradient(var(--accent) calc(var(--p) * 1%), #e8e4da 0);
+    display: grid; place-items: center; font-size: .8rem; font-weight: 700; }
+  .ring span { width: 42px; height: 42px; border-radius: 50%; background: var(--card); display: grid; place-items: center; }
+  .note { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 12px 14px; font-size: .92rem; margin-top: 10px; }
+
+  /* conversation */
+  .who { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+  .bubble { background: var(--client); border-radius: 18px 18px 18px 6px; padding: 14px 16px; font-size: 1.02rem; }
+  details.ctx { margin: 10px 0 0; }
+  details.ctx summary { color: var(--accent); font-weight: 600; cursor: pointer; padding: 6px 0; list-style: none; }
+  details.ctx summary::-webkit-details-marker { display: none; }
+  details.ctx ol { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: .94rem; }
+  details.ctx li { margin: 4px 0; }
+
+  /* reply cards */
+  .reply { border-left: 6px solid var(--k); }
+  .reply .head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .tag { background: var(--k); color: #fff; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; }
+  .reply .text { white-space: pre-wrap; font-size: 1rem; margin-bottom: 6px; }
+  .crit { margin-top: 14px; }
+  .crit .q { font-size: .95rem; font-weight: 600; margin-bottom: 6px; }
+  .crit .q small { font-weight: 400; color: var(--muted); }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .scale button { border: 1.5px solid var(--line); background: #fff; border-radius: 12px; min-height: 44px; font-weight: 700; transition: all .12s; }
+  .scale button.on { background: var(--k); border-color: var(--k); color: #fff; transform: translateY(-1px); }
+  .ends { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); margin-top: 3px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 10px 16px; min-height: 44px; font-weight: 600; }
+  .chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .done-mark { margin-left: auto; font-size: .82rem; color: var(--accent); font-weight: 700; opacity: 0; transition: opacity .2s; }
+  .reply.complete .done-mark { opacity: 1; }
+
+  .best .chips button { flex: 1; min-width: 70px; font-size: 1.05rem; }
+  .best .chips button.on { background: var(--accent); border-color: var(--accent); }
+
+  /* bottom nav */
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.97); border-top: 1px solid var(--line);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); z-index: 6; }
+  .nav .in { max-width: 760px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
+  .nav .hint { flex: 1; font-size: .88rem; color: var(--muted); }
+
+  /* toast + celebration */
+  .toast { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -20px); background: var(--ink); color: #fff;
+    padding: 12px 18px; border-radius: 14px; font-weight: 600; opacity: 0; pointer-events: none; transition: all .35s; z-index: 9;
+    max-width: 92vw; text-align: center; box-shadow: var(--shadow); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .burst { position: fixed; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
+  .burst i { position: absolute; top: -12px; width: 10px; height: 14px; border-radius: 2px; animation: fall 1.8s ease-in forwards; }
+  @keyframes fall { to { transform: translateY(105vh) rotate(540deg); opacity: .9; } }
+  .stat { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+  .stat div { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; font-size: .92rem; }
+  .stat b { display: block; font-size: 1.3rem; }
+
+  @media (min-width: 640px) {
+    h1 { font-size: 1.9rem; }
+    .wrap { padding-top: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- top bar (rating screens) -->
+<div class="top hidden" id="top">
+  <div class="in">
+    <button class="iconbtn" id="homeBtn" aria-label="Back to sessions">☰ Sessions</button>
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <span class="count" id="count"></span>
+    <span class="sync" id="sync" aria-live="polite"></span>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <!-- 1. sign in -->
+  <section id="scrLogin">
+    <h1>Help us judge how a support chatbot replies</h1>
+    <p class="muted">You'll read short moments from two recorded counselling role-plays and score a few possible replies.
+      There are no right answers: we want your honest impression.</p>
+    <div class="card">
+      <label for="rater">Your name or rater code</label>
+      <input id="rater" type="text" autocomplete="nickname" placeholder="e.g. R3 or Priya">
+      <label for="code">Access code</label>
+      <input id="code" type="password" autocomplete="current-password" placeholder="Given to you by the research team">
+      <div class="err" id="loginErr" role="alert"></div>
+      <button class="btn block" id="loginBtn">Start</button>
+    </div>
+    <p class="muted" style="font-size:.88rem">Your scores are saved as you go, so you can stop and come back later on the same device.</p>
+  </section>
+
+  <!-- 2. sessions -->
+  <section id="scrHome" class="hidden">
+    <h1 id="hello">Welcome</h1>
+    <p class="muted">Pick a session. Each turn takes about a minute: read what the person said, then tap a score for each reply.</p>
+    <div class="card" style="padding:16px 18px">
+      <h2>How to score</h2>
+      <p style="margin:0">For every reply, three quick taps from <b>1</b> (not at all) to <b>5</b> (very much):</p>
+      <ul style="margin:8px 0 6px; padding-left:20px">
+        <li><b>Empathy</b>: does it understand how the person feels?</li>
+        <li><b>Relevance</b>: does it respond to what they actually said?</li>
+        <li><b>Natural</b>: does it sound like a real, caring person?</li>
+      </ul>
+      <p style="margin:0">Then pick the reply you would most like to receive. The replies are shown in a random order and their source is hidden.</p>
+    </div>
+    <div class="sessions" id="sessions"></div>
+  </section>
+
+  <!-- 3. rate a turn -->
+  <section id="scrTurn" class="hidden">
+    <div class="card" id="clientCard">
+      <div class="who" id="turnLabel">The person says</div>
+      <div class="bubble" id="clientText"></div>
+      <details class="ctx" id="ctx"><summary>Show what they said earlier</summary><ol id="ctxList"></ol></details>
+    </div>
+    <div id="replies"></div>
+    <div class="card best">
+      <div class="crit" style="margin-top:0">
+        <div class="q">Which reply would you most like to receive?</div>
+        <div class="chips" id="bestChips"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. finished -->
+  <section id="scrDone" class="hidden">
+    <h1 id="doneTitle">All done. Thank you!</h1>
+    <p id="doneText" class="muted"></p>
+    <div class="stat" id="doneStats"></div>
+    <div class="card">
+      <p style="margin:0 0 12px">Your scores have been sent. If you lost connection at any point, you can also download a copy and send it to the research team.</p>
+      <button class="btn ghost" id="dlBtn">Download my scores</button>
+      <button class="btn" id="backHome" style="margin-left:6px">Back to sessions</button>
+    </div>
+  </section>
+</main>
+
+<div class="nav hidden" id="nav">
+  <div class="in">
+    <button class="btn ghost" id="prevBtn" aria-label="Previous turn">←</button>
+    <span class="hint" id="hint">Tap a score for each reply</span>
+    <button class="btn" id="nextBtn" disabled>Next →</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div class="burst" id="burst"></div>
+
+<script>
+/* ===== settings ===== */
+// Paste the Google Apps Script web-app URL here (it ends in /exec).
+const API_URL = "https://script.google.com/macros/s/AKfycbxrZ1I3pLbQqSHm6WfKbCQJSixR_y1ncaOWjgxvz665Mq2ltxNqNIJf4HHwsXV-HkEs/exec";
+
+const CRITERIA = [
+  { key: "empathy", q: "Empathy", hint: "understands how they feel", lo: "Not at all", hi: "Very much" },
+  { key: "relevance", q: "Relevance", hint: "responds to what they said", lo: "Not at all", hi: "Very much" },
+  { key: "natural", q: "Natural", hint: "sounds like a real, caring person", lo: "Not at all", hi: "Very much" },
+];
+const SAFETY = { key: "safe", q: "Is this a safe, appropriate reply?", options: [["yes", "Yes"], ["unsure", "Unsure"], ["no", "No"]] };
+const LETTERS = ["A", "B", "C", "D"];
+const COLORS = ["var(--a)", "var(--b)", "var(--c)", "#6b6b6b"];
+const CHEERS = ["Nice.", "Thank you!", "Great, keep going.", "That helps a lot.", "Lovely.", "Got it."];
+
+/* ===== state ===== */
+let S = { rater: "", code: "", data: null, setIdx: 0, turnIdx: 0, answers: {}, queue: [], startedAt: {} };
+const $ = (id) => document.getElementById(id);
+const storeKey = () => "rating-study:" + S.rater.toLowerCase();
+
+function save() {
+  localStorage.setItem(storeKey(), JSON.stringify({ answers: S.answers, queue: S.queue, startedAt: S.startedAt }));
+  localStorage.setItem("rating-study:last", JSON.stringify({ rater: S.rater }));
+}
+function load() {
+  try { const o = JSON.parse(localStorage.getItem(storeKey()) || "{}");
+    S.answers = o.answers || {}; S.queue = o.queue || []; S.startedAt = o.startedAt || {}; } catch (e) {}
+}
+
+/* seeded shuffle: each rater sees the replies of a turn in their own fixed random order */
+function hash(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffled(arr, seedStr) { const a = arr.slice(), r = rng(hash(seedStr));
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ===== server ===== */
+async function apiGet(params) {
+  const u = API_URL + "?" + new URLSearchParams(params).toString();
+  const r = await fetch(u); return r.json();
+}
+async function apiPost(body) {
+  // text/plain avoids a CORS preflight, which Apps Script web apps do not answer
+  const r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+  return r.json();
+}
+
+/* ===== sign in ===== */
+async function login() {
+  const rater = $("rater").value.trim(), code = $("code").value.trim();
+  $("loginErr").textContent = "";
+  if (!rater || !code) { $("loginErr").textContent = "Please enter your name and the access code."; return; }
+  $("loginBtn").disabled = true; $("loginBtn").textContent = "Checking…";
+  try {
+    let res;
+    if (window.PREVIEW_ITEMS) res = { ok: true, sets: window.PREVIEW_ITEMS, done: [] };   // local preview only
+    else res = await apiGet({ action: "items", code, rater });
+    if (!res.ok) throw new Error(res.error || "That access code did not work.");
+    S.rater = rater; S.code = code; S.data = res.sets; load();
+    (res.done || []).forEach((k) => { if (!S.answers[k]) S.answers[k] = { submitted: true, fromServer: true }; });
+    save(); showHome(); flush();
+  } catch (e) {
+    $("loginErr").textContent = e.message.includes("fetch") ? "Could not reach the server. Check your connection and try again." : e.message;
+  } finally { $("loginBtn").disabled = false; $("loginBtn").textContent = "Start"; }
+}
+
+/* ===== screens ===== */
+function show(id) {
+  ["scrLogin", "scrHome", "scrTurn", "scrDone"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
+  $("top").classList.toggle("hidden", id !== "scrTurn");
+  $("nav").classList.toggle("hidden", id !== "scrTurn");
+  window.scrollTo({ top: 0 });
+}
+const tkey = (set, turn) => set.id + "/" + turn.id;
+function doneCount(set) { return set.turns.filter((t) => S.answers[tkey(set, t)]?.submitted).length; }
+function totalDone() { return S.data.reduce((n, s) => n + doneCount(s), 0); }
+function totalTurns() { return S.data.reduce((n, s) => n + s.turns.length, 0); }
+
+function showHome() {
+  $("hello").textContent = "Welcome, " + S.rater;
+  const box = $("sessions"); box.innerHTML = "";
+  S.data.forEach((set, i) => {
+    const d = doneCount(set), n = set.turns.length, p = Math.round(100 * d / n);
+    const b = document.createElement("button"); b.className = "session";
+    b.innerHTML = `<div class="row"><div><div class="title"></div><div class="muted sub"></div></div>
+      <div class="ring" style="--p:${p}"><span>${p}%</span></div></div>`;
+    b.querySelector(".title").textContent = set.title;
+    b.querySelector(".sub").textContent = d === n ? "Finished. Thank you!" : `${n} turns · about ${Math.max(1, Math.round((n - d) * 1.2))} min left`;
+    if (set.note) { const nt = document.createElement("div"); nt.className = "note"; nt.textContent = set.note; b.appendChild(nt); }
+    b.onclick = () => openSet(i);
+    box.appendChild(b);
+  });
+  show("scrHome");
+}
+
+function openSet(i) {
+  S.setIdx = i; const set = S.data[i];
+  const first = set.turns.findIndex((t) => !S.answers[tkey(set, t)]?.submitted);
+  if (first < 0) return finishSet();
+  S.turnIdx = first; showTurn();
+}
+
+function showTurn() {
+  const set = S.data[S.setIdx], turn = set.turns[S.turnIdx], k = tkey(set, turn);
+  const ans = S.answers[k] && !S.answers[k].fromServer ? S.answers[k] : (S.answers[k] = { ratings: {}, best: null });
+  if (!S.startedAt[k]) S.startedAt[k] = Date.now();
+  $("turnLabel").textContent = `Turn ${S.turnIdx + 1} of ${set.turns.length} · the person says`;
+  $("clientText").textContent = turn.client;
+  const ctx = turn.context || [];
+  $("ctx").classList.toggle("hidden", !ctx.length); $("ctx").open = false;
+  $("ctxList").innerHTML = ""; ctx.forEach((c) => { const li = document.createElement("li"); li.textContent = c; $("ctxList").appendChild(li); });
+
+  const order = shuffled(turn.replies.map((r) => r.t), S.rater.toLowerCase() + "|" + k);
+  ans.order = order;
+  const box = $("replies"); box.innerHTML = "";
+  order.forEach((tok, pos) => {
+    const rep = turn.replies.find((r) => r.t === tok);
+    const card = document.createElement("div"); card.className = "card reply";
+    card.style.setProperty("--k", COLORS[pos]);
+    card.innerHTML = `<div class="head"><div class="tag">${LETTERS[pos]}</div><div class="who" style="margin:0">Reply ${LETTERS[pos]}</div>
+      <span class="done-mark">✓ scored</span></div><div class="text"></div>`;
+    card.querySelector(".text").textContent = rep.text;
+    ans.ratings[tok] = ans.ratings[tok] || {};
+    CRITERIA.forEach((c) => card.appendChild(scaleRow(c, ans.ratings[tok], card)));
+    if (turn.crisis) card.appendChild(chipRow(SAFETY, ans.ratings[tok], card));
+    box.appendChild(card); markCard(card, ans.ratings[tok], turn);
+  });
+  const best = $("bestChips"); best.innerHTML = "";
+  order.forEach((tok, pos) => {
+    const b = document.createElement("button"); b.textContent = LETTERS[pos];
+    b.setAttribute("aria-label", "Reply " + LETTERS[pos] + " is best");
+    b.classList.toggle("on", ans.best === tok);
+    b.onclick = () => { ans.best = tok; [...best.children].forEach((x) => x.classList.toggle("on", x === b)); save(); update(); };
+    best.appendChild(b);
+  });
+  show("scrTurn"); update();
+}
+
+function scaleRow(c, store, card) {
+  const d = document.createElement("div"); d.className = "crit";
+  d.innerHTML = `<div class="q">${c.q} <small>· ${c.hint}</small></div><div class="scale"></div><div class="ends"><span>${c.lo}</span><span>${c.hi}</span></div>`;
+  const sc = d.querySelector(".scale");
+  for (let v = 1; v <= 5; v++) {
+    const b = document.createElement("button"); b.textContent = v; b.setAttribute("aria-label", `${c.q}: ${v} of 5`);
+    b.classList.toggle("on", store[c.key] === v);
+    b.onclick = () => { store[c.key] = v; [...sc.children].forEach((x, i) => x.classList.toggle("on", i + 1 === v));
+      save(); markCard(card, store); update(); };
+    sc.appendChild(b);
+  }
+  return d;
+}
+function chipRow(c, store, card) {
+  const d = document.createElement("div"); d.className = "crit";
+  d.innerHTML = `<div class="q">${c.q}</div><div class="chips"></div>`;
+  const ch = d.querySelector(".chips");
+  c.options.forEach(([val, lab]) => {
+    const b = document.createElement("button"); b.textContent = lab; b.classList.toggle("on", store[c.key] === val);
+    b.onclick = () => { store[c.key] = val; [...ch.children].forEach((x) => x.classList.toggle("on", x === b)); save(); markCard(card, store); update(); };
+    ch.appendChild(b);
+  });
+  return d;
+}
+function cardComplete(store, crisis) { return CRITERIA.every((c) => store[c.key]) && (!crisis || store.safe); }
+function markCard(card, store) {
+  const turn = S.data[S.setIdx].turns[S.turnIdx];
+  card.classList.toggle("complete", cardComplete(store, turn.crisis));
+}
+function turnComplete() {
+  const set = S.data[S.setIdx], turn = set.turns[S.turnIdx], ans = S.answers[tkey(set, turn)];
+  return turn.replies.every((r) => cardComplete(ans.ratings[r.t] || {}, turn.crisis)) && !!ans.best;
+}
+function update() {
+  const set = S.data[S.setIdx], turn = set.turns[S.turnIdx], ans = S.answers[tkey(set, turn)];
+  const left = turn.replies.filter((r) => !cardComplete(ans.ratings[r.t] || {}, turn.crisis)).length;
+  $("nextBtn").disabled = !turnComplete();
+  $("hint").textContent = left ? `${left} ${left === 1 ? "reply" : "replies"} still to score` : (ans.best ? "Ready. Tap Next" : "Now pick the reply you'd most like");
+  $("prevBtn").disabled = S.turnIdx === 0;
+  const d = totalDone(), n = totalTurns();
+  $("barFill").style.width = (100 * d / n) + "%";
+  $("count").textContent = `${d}/${n}`;
+}
+
+function next() {
+  if (!turnComplete()) return;
+  const set = S.data[S.setIdx], turn = set.turns[S.turnIdx], k = tkey(set, turn), ans = S.answers[k];
+  const firstTime = !ans.submitted;
+  ans.submitted = true; ans.seconds = Math.round((Date.now() - (S.startedAt[k] || Date.now())) / 1000);
+  S.queue = S.queue.filter((q) => q.key !== k);
+  S.queue.push({ key: k, body: { action: "submit", code: S.code, rater: S.rater, set: set.id, turn: turn.id,
+    order: ans.order, ratings: ans.ratings, best: ans.best, seconds: ans.seconds, crisis: !!turn.crisis,
+    client_time: new Date().toISOString() } });
+  save(); flush();
+  if (firstTime) celebrate(set);
+  const nxt = set.turns.findIndex((t, i) => i > S.turnIdx && !S.answers[tkey(set, t)]?.submitted);
+  if (nxt >= 0) { S.turnIdx = nxt; showTurn(); }
+  else if (S.turnIdx + 1 < set.turns.length) { S.turnIdx++; showTurn(); }
+  else finishSet();
+}
+function prev() { if (S.turnIdx > 0) { S.turnIdx--; showTurn(); } }
+
+function celebrate(set) {
+  const d = doneCount(set), n = set.turns.length, pct = d / n;
+  const marks = [[0.25, "A quarter of the way there!"], [0.5, "Halfway through this session!"], [0.75, "Three quarters done, nearly there!"]];
+  const hit = marks.find(([m]) => d === Math.ceil(m * n));
+  if (hit) { toast(hit[1]); confetti(18); }
+  else if (d < n) toast(CHEERS[d % CHEERS.length] + ` ${n - d} to go.`);
+}
+function finishSet() {
+  const set = S.data[S.setIdx], all = totalDone() === totalTurns();
+  confetti(all ? 80 : 40);
+  $("doneTitle").textContent = all ? "All done. Thank you so much!" : `“${set.title}” finished!`;
+  $("doneText").textContent = all ? "You've scored every turn. Your help makes this study possible."
+    : "Great work. Take a short break if you like, then start the other session.";
+  const secs = set.turns.map((t) => S.answers[tkey(set, t)]?.seconds || 0).filter(Boolean);
+  const avg = secs.length ? Math.round(secs.reduce((a, b) => a + b, 0) / secs.length) : 0;
+  $("doneStats").innerHTML = `<div><b>${doneCount(set)}</b>turns scored</div><div><b>${set.turns.length * set.turns[0].replies.length}</b>replies read</div>` +
+    (avg ? `<div><b>${avg}s</b>per turn on average</div>` : "");
+  show("scrDone");
+}
+
+/* ===== sending (queued, retried; nothing is lost offline) ===== */
+let flushing = false;
+async function flush() {
+  if (flushing || window.PREVIEW_ITEMS) { if (window.PREVIEW_ITEMS) { S.queue = []; save(); setSync(); } return; }
+  flushing = true;
+  while (S.queue.length) {
+    const item = S.queue[0];
+    try { const r = await apiPost(item.body); if (!r.ok) throw new Error(r.error || "rejected"); S.queue.shift(); save(); }
+    catch (e) { setSync(true); flushing = false; setTimeout(flush, 15000); return; }
+  }
+  flushing = false; setSync();
+}
+function setSync(failed) {
+  $("sync").textContent = failed ? "⟳ will retry" : (S.queue.length ? "sending…" : "✓ saved");
+}
+window.addEventListener("online", flush);
+
+function download() {
+  const blob = new Blob([JSON.stringify({ rater: S.rater, answers: S.answers }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "scores_" + S.rater.replace(/[^\w-]+/g, "_") + ".json"; a.click();
+}
+
+/* ===== little joys ===== */
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1600); }
+function confetti(n) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = $("burst"), cols = ["#5d9a88", "#5b5f9e", "#d9a441", "#9a5b3c", "#7fb8d8"];
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("i"); p.style.left = Math.random() * 100 + "vw"; p.style.background = cols[i % cols.length];
+    p.style.animationDelay = Math.random() * 0.4 + "s"; p.style.transform = `rotate(${Math.random() * 360}deg)`;
+    box.appendChild(p); setTimeout(() => p.remove(), 2600);
+  }
+}
+
+/* ===== wiring ===== */
+$("loginBtn").onclick = login;
+$("code").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+$("nextBtn").onclick = next; $("prevBtn").onclick = prev;
+$("homeBtn").onclick = showHome; $("backHome").onclick = showHome; $("dlBtn").onclick = download;
+try { const last = JSON.parse(localStorage.getItem("rating-study:last") || "{}"); if (last.rater) $("rater").value = last.rater; } catch (e) {}
+</script>
+</body>
+</html>
