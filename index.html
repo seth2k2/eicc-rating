@@ -36,6 +36,14 @@
   input:focus, button:focus-visible { outline: 3px solid #9cc3b6; outline-offset: 2px; }
   label { font-weight: 600; font-size: .95rem; }
   .err { color: #a4262c; min-height: 1.4em; font-size: .95rem; }
+  .consent h2 { margin: 0 0 8px; font-size: 1.05rem; }
+  .consent p { margin: 0 0 10px; }
+  .consent .note { margin: 4px 0 0; }
+  .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; font-weight: 500; cursor: pointer; }
+  .choice input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+  fieldset.grp { border: 0; padding: 0; margin: 0 0 12px; }
+  fieldset.grp legend { font-weight: 600; font-size: .95rem; padding: 0; margin-bottom: 2px; }
+  fieldset.grp .choice { padding: 6px 0; }
 
   /* top bar */
   .top { position: sticky; top: 0; z-index: 5; background: rgba(246,244,239,.94); backdrop-filter: blur(6px);
@@ -134,13 +142,27 @@
     <h1>Help us judge how a support chatbot replies</h1>
     <p class="muted">You'll read short moments from two recorded counselling role-plays and score a few possible replies.
       There are no right answers: we want your honest impression.</p>
+    <div class="card consent">
+      <h2>Before you start</h2>
+      <p>This is a research study on how a support chatbot replies to people who are struggling. Taking part is
+        voluntary, and you can stop at any time. Your scores are stored with the name you enter below; nothing else
+        about you is collected.</p>
+      <div class="note" role="note"><b>Please note:</b> both conversations are recorded counselling role-plays made for educational purposes, not real sessions. In one of them, the person talks about suicide.</div>
+    </div>
     <div class="card">
+      <fieldset class="grp">
+        <legend>Are you a psychologist, counsellor or other mental-health professional?</legend>
+        <label class="choice"><input type="radio" name="grp" value="P"> Yes</label>
+        <label class="choice"><input type="radio" name="grp" value="L"> No</label>
+      </fieldset>
       <label for="rater">Your name or rater code</label>
       <input id="rater" type="text" autocomplete="nickname" placeholder="e.g. R3 or Priya">
       <label for="code">Access code</label>
       <input id="code" type="password" autocomplete="current-password" placeholder="Given to you by the research team">
+      <label class="choice"><input type="checkbox" id="adult"> I am 18 or older.</label>
+      <label class="choice"><input type="checkbox" id="agree"> I have read the information above and agree to take part.</label>
       <div class="err" id="loginErr" role="alert"></div>
-      <button class="btn block" id="loginBtn">Start</button>
+      <button class="btn block" id="loginBtn" disabled>Start</button>
     </div>
     <p class="muted" style="font-size:.88rem">Your scores are saved as you go, so you can stop and come back later on the same device.</p>
   </section>
@@ -217,13 +239,13 @@ const COLORS = ["var(--a)", "var(--b)", "var(--c)", "#6b6b6b"];
 const CHEERS = ["Nice.", "Thank you!", "Great, keep going.", "That helps a lot.", "Lovely.", "Got it."];
 
 /* ===== state ===== */
-let S = { rater: "", code: "", data: null, setIdx: 0, turnIdx: 0, answers: {}, queue: [], startedAt: {} };
+let S = { rater: "", name: "", grp: "", code: "", data: null, setIdx: 0, turnIdx: 0, answers: {}, queue: [], startedAt: {} };
 const $ = (id) => document.getElementById(id);
 const storeKey = () => "rating-study:" + S.rater.toLowerCase();
 
 function save() {
   localStorage.setItem(storeKey(), JSON.stringify({ answers: S.answers, queue: S.queue, startedAt: S.startedAt }));
-  localStorage.setItem("rating-study:last", JSON.stringify({ rater: S.rater }));
+  localStorage.setItem("rating-study:last", JSON.stringify({ rater: S.rater, name: S.name, grp: S.grp }));
 }
 function load() {
   try { const o = JSON.parse(localStorage.getItem(storeKey()) || "{}");
@@ -249,22 +271,27 @@ async function apiPost(body) {
 }
 
 /* ===== sign in ===== */
+const grpChoice = () => (document.querySelector('input[name="grp"]:checked') || {}).value || "";
+function canStart() { return !!grpChoice() && $("adult").checked && $("agree").checked; }
+function updateStart() { $("loginBtn").disabled = !canStart(); }
 async function login() {
-  const rater = $("rater").value.trim(), code = $("code").value.trim();
+  const name = $("rater").value.trim().replace(/\s*\[[PL]\]$/, ""), code = $("code").value.trim(), grp = grpChoice();
   $("loginErr").textContent = "";
-  if (!rater || !code) { $("loginErr").textContent = "Please enter your name and the access code."; return; }
+  if (!canStart()) { $("loginErr").textContent = "Please answer the question above and tick both boxes."; return; }
+  if (!name || !code) { $("loginErr").textContent = "Please enter your name and the access code."; return; }
+  const rater = name + " [" + grp + "]";
   $("loginBtn").disabled = true; $("loginBtn").textContent = "Checking…";
   try {
     let res;
     if (window.PREVIEW_ITEMS) res = { ok: true, sets: window.PREVIEW_ITEMS, done: [] };   // local preview only
     else res = await apiGet({ action: "items", code, rater });
     if (!res.ok) throw new Error(res.error || "That access code did not work.");
-    S.rater = rater; S.code = code; S.data = res.sets; load();
+    S.rater = rater; S.name = name; S.grp = grp; S.code = code; S.data = res.sets; load();
     (res.done || []).forEach((k) => { if (!S.answers[k]) S.answers[k] = { submitted: true, fromServer: true }; });
     save(); showHome(); flush();
   } catch (e) {
     $("loginErr").textContent = e.message.includes("fetch") ? "Could not reach the server. Check your connection and try again." : e.message;
-  } finally { $("loginBtn").disabled = false; $("loginBtn").textContent = "Start"; }
+  } finally { $("loginBtn").textContent = "Start"; updateStart(); }
 }
 
 /* ===== screens ===== */
@@ -280,7 +307,7 @@ function totalDone() { return S.data.reduce((n, s) => n + doneCount(s), 0); }
 function totalTurns() { return S.data.reduce((n, s) => n + s.turns.length, 0); }
 
 function showHome() {
-  $("hello").textContent = "Welcome, " + S.rater;
+  $("hello").textContent = "Welcome, " + (S.name || S.rater);
   const box = $("sessions"); box.innerHTML = "";
   S.data.forEach((set, i) => {
     const d = doneCount(set), n = set.turns.length, p = Math.round(100 * d / n);
@@ -459,9 +486,15 @@ function confetti(n) {
 /* ===== wiring ===== */
 $("loginBtn").onclick = login;
 $("code").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+["adult", "agree"].forEach((id) => $(id).addEventListener("change", updateStart));
+document.querySelectorAll('input[name="grp"]').forEach((r) => r.addEventListener("change", updateStart));
 $("nextBtn").onclick = next; $("prevBtn").onclick = prev;
 $("homeBtn").onclick = showHome; $("backHome").onclick = showHome; $("dlBtn").onclick = download;
-try { const last = JSON.parse(localStorage.getItem("rating-study:last") || "{}"); if (last.rater) $("rater").value = last.rater; } catch (e) {}
+try { const last = JSON.parse(localStorage.getItem("rating-study:last") || "{}");
+  if (last.name || last.rater) $("rater").value = last.name || last.rater;
+  const g = last.grp && document.querySelector('input[name="grp"][value="' + last.grp + '"]'); if (g) g.checked = true;
+} catch (e) {}
+updateStart();
 </script>
 </body>
 </html>
