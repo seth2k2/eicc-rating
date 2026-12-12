@@ -39,6 +39,9 @@
   .consent h2 { margin: 0 0 8px; font-size: 1.05rem; }
   .consent p { margin: 0 0 10px; }
   .consent .note { margin: 4px 0 0; }
+  .bg summary { cursor: pointer; font-weight: 600; }
+  .bg p { margin: 8px 0 0; }
+  .bg .muted { font-size: .85rem; }
   .idbox { background: var(--soft, #f3f4f6); border-radius: 12px; padding: 10px 14px; margin: 4px 0 10px; }
   .idbox b { letter-spacing: .06em; }
   .idbox .muted { font-size: .85rem; }
@@ -176,7 +179,7 @@
   <!-- 2. sessions -->
   <section id="scrHome" class="hidden">
     <h1 id="hello">Welcome</h1>
-    <p class="muted">Pick a session. Each turn takes about a minute: read what the person said, then tap a score for each reply.</p>
+    <p class="muted">There are two sessions of ten turns. If you only have time for one, that still helps. Each turn takes about three minutes: read what the person said, then tap a score for each reply.</p>
     <div class="card" style="padding:16px 18px">
       <h2>How to score</h2>
       <p style="margin:0">For every reply, three quick taps from <b>1</b> (not at all) to <b>5</b> (very much):</p>
@@ -192,6 +195,8 @@
 
   <!-- 3. rate a turn -->
   <section id="scrTurn" class="hidden">
+    <details class="card bg" id="bg"><summary>About this person</summary><p id="bgText"></p>
+      <p class="muted">You will see a few moments from the session, so some parts are skipped. The replies were written from the person's words only, without this background.</p></details>
     <div class="card" id="clientCard">
       <div class="who" id="turnLabel">The person says</div>
       <div class="bubble" id="clientText"></div>
@@ -329,7 +334,7 @@ function showHome() {
     b.innerHTML = `<div class="row"><div><div class="title"></div><div class="muted sub"></div></div>
       <div class="ring" style="--p:${p}"><span>${p}%</span></div></div>`;
     b.querySelector(".title").textContent = set.title;
-    b.querySelector(".sub").textContent = d === n ? "Finished. Thank you!" : `${n} turns · about ${Math.max(1, Math.round((n - d) * 1.2))} min left`;
+    b.querySelector(".sub").textContent = d === n ? "Finished. Thank you!" : `${n} turns · about ${Math.max(1, Math.round((n - d) * 3))} min left`;
     if (set.note) { const nt = document.createElement("div"); nt.className = "note"; nt.textContent = set.note; b.appendChild(nt); }
     b.onclick = () => openSet(i);
     box.appendChild(b);
@@ -350,6 +355,8 @@ function showTurn() {
   if (!S.startedAt[k]) S.startedAt[k] = Date.now();
   $("turnLabel").textContent = `Turn ${S.turnIdx + 1} of ${set.turns.length} · the person says`;
   $("clientText").textContent = turn.client;
+  $("bg").classList.toggle("hidden", !set.background); $("bgText").textContent = set.background || "";
+  $("bg").open = S.turnIdx === 0;
   const ctx = turn.context || [];
   $("ctx").classList.toggle("hidden", !ctx.length); $("ctx").open = false;
   $("ctxList").innerHTML = ""; ctx.forEach((c) => { const li = document.createElement("li"); li.textContent = c; $("ctxList").appendChild(li); });
@@ -469,7 +476,7 @@ async function flush() {
   flushing = true;
   while (S.queue.length) {
     const item = S.queue[0];
-    try { const r = await apiPost(item.body); if (!r.ok) throw new Error(r.error || "rejected"); S.queue.shift(); save(); }
+    try { const r = await apiPost(item.body); if (!r.ok && r.error !== "Unknown turn.") throw new Error(r.error || "rejected"); S.queue.shift(); save(); }
     catch (e) { setSync(true); flushing = false; setTimeout(flush, 15000); return; }
   }
   flushing = false; setSync();
