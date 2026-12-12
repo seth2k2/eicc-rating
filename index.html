@@ -160,8 +160,9 @@
     </div>
     <div class="card">
       <fieldset class="grp">
-        <legend>Are you a psychologist, counsellor or other mental-health professional?</legend>
-        <label class="choice"><input type="radio" name="grp" value="P"> Yes</label>
+        <legend>Do you have a background in psychology, counselling or mental health?</legend>
+        <div class="muted" style="font-size:.88rem">Everyone is welcome to take part. This only helps us group the answers.</div>
+        <label class="choice"><input type="radio" name="grp" value="P"> Yes, through work, volunteering, study or experience (for example a psychologist, counsellor, student counsellor or help-centre worker). You do not need a formal qualification.</label>
         <label class="choice"><input type="radio" name="grp" value="L"> No</label>
       </fieldset>
       <div class="idbox">Your rater ID: <b id="rid"></b>
@@ -287,7 +288,7 @@ function newId() { const a = new Uint32Array(6); crypto.getRandomValues(a);
   return "R-" + Array.from(a, (x) => ID_CHARS[x % ID_CHARS.length]).join(""); }
 function myId() { let id = localStorage.getItem("rating-study:id");
   if (!/^R-[A-Z0-9]{6}$/.test(id || "")) { id = newId(); localStorage.setItem("rating-study:id", id); } return id; }
-function typedId() { const v = $("rater").value.trim().toUpperCase().replace(/\s*\[[PL]\]$/, "").replace(/\s+/g, "");
+function typedId() { const v = $("rater").value.trim().toUpperCase().replace(/\s*\[[PTL]\]$/, "").replace(/\s+/g, "");
   return /^R-?[A-Z0-9]{6}$/.test(v) ? "R-" + v.replace(/^R-?/, "") : v; }
 const grpChoice = () => (document.querySelector('input[name="grp"]:checked') || {}).value || "";
 function canStart() { return !!grpChoice() && $("adult").checked && $("agree").checked; }
