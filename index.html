@@ -180,7 +180,7 @@
   <!-- 2. sessions -->
   <section id="scrHome" class="hidden">
     <h1 id="hello">Welcome</h1>
-    <p class="muted">There are two sessions of ten turns. If you only have time for one, that still helps. Each turn takes about three minutes: read what the person said, then tap a score for each reply.</p>
+    <p class="muted">There are two sessions of ten turns. If you only have time for one, that still helps. For each turn, read what the person said, then tap a score for each reply.</p>
     <div class="card" style="padding:16px 18px">
       <h2>How to score</h2>
       <p style="margin:0">For every reply, three quick taps from <b>1</b> (not at all) to <b>5</b> (very much):</p>
@@ -335,7 +335,7 @@ function showHome() {
     b.innerHTML = `<div class="row"><div><div class="title"></div><div class="muted sub"></div></div>
       <div class="ring" style="--p:${p}"><span>${p}%</span></div></div>`;
     b.querySelector(".title").textContent = set.title;
-    b.querySelector(".sub").textContent = d === n ? "Finished. Thank you!" : `${n} turns · about ${Math.max(1, Math.round((n - d) * 3))} min left`;
+    b.querySelector(".sub").textContent = d === n ? "Finished. Thank you!" : d ? `${n - d} of ${n} turns left` : `${n} turns`;
     if (set.note) { const nt = document.createElement("div"); nt.className = "note"; nt.textContent = set.note; b.appendChild(nt); }
     b.onclick = () => openSet(i);
     box.appendChild(b);
