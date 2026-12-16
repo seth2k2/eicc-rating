@@ -82,6 +82,7 @@
   /* conversation */
   .who { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
   .bubble { background: var(--client); border-radius: 18px 18px 18px 6px; padding: 14px 16px; font-size: 1.02rem; }
+  .sofar { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; font-size: .95rem; }
   details.ctx { margin: 10px 0 0; }
   details.ctx summary { color: var(--accent); font-weight: 600; cursor: pointer; padding: 6px 0; list-style: none; }
   details.ctx summary::-webkit-details-marker { display: none; }
@@ -107,6 +108,7 @@
   .reply.complete .done-mark { opacity: 1; }
 
   .best .chips button { flex: 1; min-width: 70px; font-size: 1.05rem; }
+  .best .chips button.wide { flex-basis: 100%; font-size: .95rem; }
   .best .chips button.on { background: var(--accent); border-color: var(--accent); }
 
   /* bottom nav */
@@ -150,15 +152,15 @@
 
   <!-- 1. sign in -->
   <section id="scrLogin">
-    <h1>Help us judge how a support chatbot replies</h1>
-    <p class="muted">You'll read short moments from two recorded counselling role-plays and score a few possible replies.
+    <h1>Help us judge how a companion chatbot replies</h1>
+    <p class="muted">You'll read ten short moments from a recorded counselling role-play and score a few possible replies.
       There are no right answers: we want your honest impression.</p>
     <div class="card consent">
       <h2>Before you start</h2>
-      <p>This is a research study on how a support chatbot replies to people who are struggling. Taking part is
+      <p>This is a research study on how a companion chatbot replies to someone who is having a hard time. Taking part is
         voluntary, and you can stop at any time. Your scores are stored under a random rater ID. We also ask your gender and occupation to describe the
         group of raters; we do not ask your name or contact details.</p>
-      <div class="note" role="note"><b>Please note:</b> both conversations are recorded counselling role-plays made for educational purposes, not real sessions. In one of them, the person talks about suicide.</div>
+      <div class="note" role="note"><b>Please note:</b> the conversation is a recorded counselling role-play made for teaching, not a real session.</div>
     </div>
     <div class="card">
       <fieldset class="grp">
@@ -189,7 +191,7 @@
   <!-- 2. sessions -->
   <section id="scrHome" class="hidden">
     <h1 id="hello">Welcome</h1>
-    <p class="muted">There are two sessions of ten turns. If you only have time for one, that still helps. For each turn, read what the person said, then tap a score for each reply.</p>
+    <p class="muted">There are ten short moments from one session. For each one, read what the person said, then tap a score for each reply.</p>
     <div class="card" style="padding:16px 18px">
       <h2>How to score</h2>
       <p style="margin:0">For every reply, three quick taps from <b>1</b> (not at all) to <b>5</b> (very much):</p>
@@ -198,7 +200,7 @@
         <li><b>Relevance</b>: does it respond to what they actually said?</li>
         <li><b>Natural</b>: does it sound like a real, caring person?</li>
       </ul>
-      <p style="margin:0">Then pick the reply you would most like to receive. The replies are shown in a random order and their source is hidden.</p>
+      <p style="margin:0">Then say which reply comes closest to what you would say to this person, or "None" if none of them does. The replies are shown in a random order and their source is hidden.</p>
     </div>
     <div class="sessions" id="sessions"></div>
   </section>
@@ -208,14 +210,14 @@
     <details class="card bg" id="bg"><summary>About this person</summary><p id="bgText"></p>
       <p class="muted">You will see a few moments from the session, so some parts are skipped. The replies were written from the person's words only, without this background.</p></details>
     <div class="card" id="clientCard">
+      <div class="sofar" id="sofar"><b>So far:</b> <span id="sofarText"></span></div>
       <div class="who" id="turnLabel">The person says</div>
       <div class="bubble" id="clientText"></div>
-      <details class="ctx" id="ctx"><summary>Show what they said earlier</summary><ol id="ctxList"></ol></details>
     </div>
     <div id="replies"></div>
     <div class="card best">
       <div class="crit" style="margin-top:0">
-        <div class="q">Which reply would you most like to receive?</div>
+        <div class="q">Which reply comes closest to what you would say to this person?</div>
         <div class="chips" id="bestChips"></div>
       </div>
     </div>
@@ -368,9 +370,7 @@ function showTurn() {
   $("clientText").textContent = turn.client;
   $("bg").classList.toggle("hidden", !set.background); $("bgText").textContent = set.background || "";
   $("bg").open = S.turnIdx === 0;
-  const ctx = turn.context || [];
-  $("ctx").classList.toggle("hidden", !ctx.length); $("ctx").open = false;
-  $("ctxList").innerHTML = ""; ctx.forEach((c) => { const li = document.createElement("li"); li.textContent = c; $("ctxList").appendChild(li); });
+  $("sofar").classList.toggle("hidden", !turn.summary); $("sofarText").textContent = turn.summary || "";
 
   const order = shuffled(turn.replies.map((r) => r.t), S.rater.toLowerCase() + "|" + k);
   ans.order = order;
@@ -390,11 +390,15 @@ function showTurn() {
   const best = $("bestChips"); best.innerHTML = "";
   order.forEach((tok, pos) => {
     const b = document.createElement("button"); b.textContent = LETTERS[pos];
-    b.setAttribute("aria-label", "Reply " + LETTERS[pos] + " is best");
+    b.setAttribute("aria-label", "Reply " + LETTERS[pos] + " is closest");
     b.classList.toggle("on", ans.best === tok);
     b.onclick = () => { ans.best = tok; [...best.children].forEach((x) => x.classList.toggle("on", x === b)); save(); update(); };
     best.appendChild(b);
   });
+  const none = document.createElement("button"); none.textContent = "None of them"; none.className = "wide";
+  none.classList.toggle("on", ans.best === "none");
+  none.onclick = () => { ans.best = "none"; [...best.children].forEach((x) => x.classList.toggle("on", x === none)); save(); update(); };
+  best.appendChild(none);
   show("scrTurn"); update();
 }
 
@@ -435,7 +439,7 @@ function update() {
   const set = S.data[S.setIdx], turn = set.turns[S.turnIdx], ans = S.answers[tkey(set, turn)];
   const left = turn.replies.filter((r) => !cardComplete(ans.ratings[r.t] || {}, turn.crisis)).length;
   $("nextBtn").disabled = !turnComplete();
-  $("hint").textContent = left ? `${left} ${left === 1 ? "reply" : "replies"} still to score` : (ans.best ? "Ready. Tap Next" : "Now pick the reply you'd most like");
+  $("hint").textContent = left ? `${left} ${left === 1 ? "reply" : "replies"} still to score` : (ans.best ? "Ready. Tap Next" : "Now pick the reply closest to what you'd say");
   $("prevBtn").disabled = S.turnIdx === 0;
   const d = totalDone(), n = totalTurns();
   $("barFill").style.width = (100 * d / n) + "%";
