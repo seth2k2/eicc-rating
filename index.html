@@ -33,7 +33,9 @@
   .btn.block { width: 100%; }
   input[type=text], input[type=password] { width: 100%; padding: 14px 16px; border: 1.5px solid var(--line);
     border-radius: 12px; font: inherit; background: #fff; margin: 6px 0 14px; }
-  input:focus, button:focus-visible { outline: 3px solid #9cc3b6; outline-offset: 2px; }
+  select { width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 12px; font: inherit;
+    background: #fff; color: inherit; margin: 6px 0 14px; }
+  input:focus, select:focus, button:focus-visible { outline: 3px solid #9cc3b6; outline-offset: 2px; }
   label { font-weight: 600; font-size: .95rem; }
   .err { color: #a4262c; min-height: 1.4em; font-size: .95rem; }
   .consent h2 { margin: 0 0 8px; font-size: 1.05rem; }
@@ -154,8 +156,8 @@
     <div class="card consent">
       <h2>Before you start</h2>
       <p>This is a research study on how a support chatbot replies to people who are struggling. Taking part is
-        voluntary, and you can stop at any time. Your scores are stored under a random rater ID; nothing about you is
-        collected.</p>
+        voluntary, and you can stop at any time. Your scores are stored under a random rater ID. We also ask your gender and occupation to describe the
+        group of raters; we do not ask your name or contact details.</p>
       <div class="note" role="note"><b>Please note:</b> both conversations are recorded counselling role-plays made for educational purposes, not real sessions. In one of them, the person talks about suicide.</div>
     </div>
     <div class="card">
@@ -165,6 +167,13 @@
         <label class="choice"><input type="radio" name="grp" value="P"> Yes, through work, volunteering, study or experience (for example a psychologist, counsellor, student counsellor or help-centre worker). You do not need a formal qualification.</label>
         <label class="choice"><input type="radio" name="grp" value="L"> No</label>
       </fieldset>
+      <label for="gender">Gender</label>
+      <select id="gender">
+        <option value="">Choose…</option>
+        <option>Woman</option><option>Man</option><option>Non-binary or another gender</option><option>Prefer not to say</option>
+      </select>
+      <label for="occ">Occupation or current status</label>
+      <input id="occ" type="text" maxlength="80" autocomplete="off" placeholder="e.g. student, psychology graduate, teacher">
       <div class="idbox">Your rater ID: <b id="rid"></b>
         <div class="muted">Kept on this device. To continue later on another device, note it down.</div></div>
       <details class="other"><summary>Continue with an ID from another device</summary>
@@ -257,7 +266,7 @@ const storeKey = () => "rating-study:" + S.rater.toLowerCase();
 
 function save() {
   localStorage.setItem(storeKey(), JSON.stringify({ answers: S.answers, queue: S.queue, startedAt: S.startedAt }));
-  localStorage.setItem("rating-study:last", JSON.stringify({ rater: S.rater, name: S.name, grp: S.grp }));
+  localStorage.setItem("rating-study:last", JSON.stringify({ rater: S.rater, name: S.name, grp: S.grp, gender: (S.prof || {}).gender, occupation: (S.prof || {}).occupation }));
 }
 function load() {
   try { const o = JSON.parse(localStorage.getItem(storeKey()) || "{}");
@@ -291,22 +300,23 @@ function myId() { let id = localStorage.getItem("rating-study:id");
 function typedId() { const v = $("rater").value.trim().toUpperCase().replace(/\s*\[[PTL]\]$/, "").replace(/\s+/g, "");
   return /^R-?[A-Z0-9]{6}$/.test(v) ? "R-" + v.replace(/^R-?/, "") : v; }
 const grpChoice = () => (document.querySelector('input[name="grp"]:checked') || {}).value || "";
-function canStart() { return !!grpChoice() && $("adult").checked && $("agree").checked; }
+const profile = () => ({ gender: $("gender").value, occupation: $("occ").value.trim().replace(/\s+/g, " ").slice(0, 80) });
+function canStart() { const p = profile(); return !!grpChoice() && !!p.gender && !!p.occupation && $("adult").checked && $("agree").checked; }
 function updateStart() { $("loginBtn").disabled = !canStart(); }
 async function login() {
-  const typed = typedId(), name = typed || myId(), code = "", grp = grpChoice();
+  const typed = typedId(), name = typed || myId(), code = "", grp = grpChoice(), prof = profile();
   $("loginErr").textContent = "";
-  if (!canStart()) { $("loginErr").textContent = "Please answer the question above and tick both boxes."; return; }
+  if (!canStart()) { $("loginErr").textContent = "Please answer the questions above and tick both boxes."; return; }
   if (typed && !/^R-[A-Z0-9]{6}$/.test(typed)) { $("loginErr").textContent = "That ID does not look right. It should look like R-7KQ3MX."; return; }
   const rater = name + " [" + grp + "]";
   $("loginBtn").disabled = true; $("loginBtn").textContent = "Checking…";
   try {
     let res;
     if (window.PREVIEW_ITEMS) res = { ok: true, sets: window.PREVIEW_ITEMS, done: [] };   // local preview only
-    else res = await apiGet({ action: "items", rater });
+    else res = await apiGet({ action: "items", rater, gender: prof.gender, occupation: prof.occupation });
     if (!res.ok) throw new Error(res.error || "Could not start. Please try again.");
     if (typed) { localStorage.setItem("rating-study:id", name); $("rid").textContent = name; }
-    S.rater = rater; S.name = name; S.grp = grp; S.code = code; S.data = res.sets; load();
+    S.rater = rater; S.name = name; S.grp = grp; S.prof = prof; S.code = code; S.data = res.sets; load();
     (res.done || []).forEach((k) => { if (!S.answers[k]) S.answers[k] = { submitted: true, fromServer: true }; });
     save(); showHome(); flush();
   } catch (e) {
@@ -510,10 +520,13 @@ $("loginBtn").onclick = login;
 $("rater").addEventListener("keydown", (e) => { if (e.key === "Enter" && canStart()) login(); });
 ["adult", "agree"].forEach((id) => $(id).addEventListener("change", updateStart));
 document.querySelectorAll('input[name="grp"]').forEach((r) => r.addEventListener("change", updateStart));
+$("gender").addEventListener("change", updateStart); $("occ").addEventListener("input", updateStart);
 $("nextBtn").onclick = next; $("prevBtn").onclick = prev;
 $("homeBtn").onclick = showHome; $("backHome").onclick = showHome; $("dlBtn").onclick = download;
 try { const last = JSON.parse(localStorage.getItem("rating-study:last") || "{}");
   const g = last.grp && document.querySelector('input[name="grp"][value="' + last.grp + '"]'); if (g) g.checked = true;
+  if (last.gender) $("gender").value = last.gender;
+  if (last.occupation) $("occ").value = last.occupation;
 } catch (e) {}
 $("rid").textContent = myId();
 updateStart();
