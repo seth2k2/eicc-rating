@@ -153,14 +153,15 @@
   <!-- 1. sign in -->
   <section id="scrLogin">
     <h1>Help us judge how a companion chatbot replies</h1>
-    <p class="muted">You'll read ten short moments from a recorded counselling role-play and score a few possible replies.
+    <p class="muted">You'll read some short messages and tell us what you think of a few possible replies.
       There are no right answers: we want your honest impression.</p>
     <div class="card consent">
       <h2>Before you start</h2>
       <p>This is a research study on how a companion chatbot replies to someone who is having a hard time. Taking part is
         voluntary, and you can stop at any time. Your scores are stored under a random rater ID. We also ask your gender and occupation to describe the
-        group of raters; we do not ask your name or contact details.</p>
-      <div class="note" role="note"><b>Please note:</b> the conversation is a recorded counselling role-play made for teaching, not a real session.</div>
+        group of raters; we do not ask your name or contact details. There is more than one version of this questionnaire, and only
+        some versions are used in the analysis.</p>
+      <div class="note" role="note"><b>Please note:</b> any counselling conversation you see is a recorded role-play made for teaching, not a real session.</div>
     </div>
     <div class="card">
       <fieldset class="grp">
@@ -176,6 +177,8 @@
       </select>
       <label for="occ">Occupation or current status</label>
       <input id="occ" type="text" maxlength="80" autocomplete="off" placeholder="e.g. student, psychology graduate, teacher">
+      <label class="choice"><input type="checkbox" id="ease" autocomplete="off"> <span>These days I'm going through a stressful or difficult time, or I have support or medication for stress or my mental health.
+        <span class="muted" style="font-size:.88rem; font-weight:400">Optional. We don't save this answer.</span></span></label>
       <div class="idbox">Your rater ID: <b id="rid"></b>
         <div class="muted">Kept on this device. To continue later on another device, note it down.</div></div>
       <details class="other"><summary>Continue with an ID from another device</summary>
@@ -186,6 +189,18 @@
       <button class="btn block" id="loginBtn" disabled>Start</button>
     </div>
     <p class="muted" style="font-size:.88rem">Your scores are saved as you go, so you can stop and come back later.</p>
+  </section>
+
+  <!-- 1b. short version: light everyday questions; nothing is sent or stored -->
+  <section id="scrShort" class="hidden">
+    <h1>Welcome</h1>
+    <p class="muted">Four quick questions about how a chatbot should reply. Pick the answer you like best.</p>
+    <div id="shortQs"></div>
+    <button class="btn block" id="shortBtn" disabled>Finish</button>
+  </section>
+  <section id="scrShortDone" class="hidden">
+    <h1>All done. Thank you!</h1>
+    <p class="muted">We're glad you took part, and thank you for giving us your time.</p>
   </section>
 
   <!-- 2. sessions -->
@@ -305,7 +320,40 @@ const grpChoice = () => (document.querySelector('input[name="grp"]:checked') || 
 const profile = () => ({ gender: $("gender").value, occupation: $("occ").value.trim().replace(/\s+/g, " ").slice(0, 80) });
 function canStart() { const p = profile(); return !!grpChoice() && !!p.gender && !!p.occupation && $("adult").checked && $("agree").checked; }
 function updateStart() { $("loginBtn").disabled = !canStart(); }
+/* Short version, for anyone who ticks the optional box: the main form contains replies that ask about suicide and
+   self-harm. No server call is made, so the main items are never loaded and nothing is sent or stored. */
+const SHORT_QS = [
+  { said: "I saw a rainbow on my way home today!", q: "Which reply do you like best?",
+    options: ["That's lovely! Was it a full one?", "Nice. Rainbows appear when sunlight passes through raindrops.", "What a good way to end the day."] },
+  { said: "I can't decide which film to watch tonight.", q: "Which reply do you like best?",
+    options: ["Are you in the mood for something funny or something exciting?", "Here's an idea: pick one you've loved before.", "Want me to choose one for you?"] },
+  { q: "How long should a chatbot's reply usually be?", options: ["A sentence or two", "A short paragraph", "It depends on the question"] },
+  { q: "What do you like most in a chatbot's reply?", options: ["It's friendly", "It's clear", "It gets to the point", "It has a sense of humour"] },
+];
+function startShort() {
+  const box = $("shortQs"), picked = new Set(); box.innerHTML = ""; $("shortBtn").disabled = true;
+  SHORT_QS.forEach((item, i) => {
+    const card = document.createElement("div"); card.className = "card best";
+    if (item.said) {
+      const w = document.createElement("div"); w.className = "who"; w.textContent = "Someone says";
+      const b = document.createElement("div"); b.className = "bubble"; b.textContent = item.said; card.append(w, b);
+    }
+    const c = document.createElement("div"); c.className = "crit"; if (!item.said) c.style.marginTop = "0";
+    const q = document.createElement("div"); q.className = "q"; q.textContent = item.q;
+    const ch = document.createElement("div"); ch.className = "chips";
+    item.options.forEach((t) => {
+      const b = document.createElement("button"); b.className = "wide"; b.textContent = t; b.setAttribute("aria-pressed", "false");
+      b.onclick = () => { [...ch.children].forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+        picked.add(i); $("shortBtn").disabled = picked.size < SHORT_QS.length; };
+      ch.appendChild(b);
+    });
+    c.append(q, ch); card.appendChild(c); box.appendChild(card);
+  });
+  show("scrShort");
+}
+
 async function login() {
+  if (canStart() && $("ease").checked) { $("ease").checked = false; startShort(); return; }
   const typed = typedId(), name = typed || myId(), code = "", grp = grpChoice(), prof = profile();
   $("loginErr").textContent = "";
   if (!canStart()) { $("loginErr").textContent = "Please answer the questions above and tick both boxes."; return; }
@@ -328,7 +376,7 @@ async function login() {
 
 /* ===== screens ===== */
 function show(id) {
-  ["scrLogin", "scrHome", "scrTurn", "scrDone"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
+  ["scrLogin", "scrShort", "scrShortDone", "scrHome", "scrTurn", "scrDone"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
   $("top").classList.toggle("hidden", id !== "scrTurn");
   $("nav").classList.toggle("hidden", id !== "scrTurn");
   window.scrollTo({ top: 0 });
@@ -521,6 +569,7 @@ function confetti(n) {
 
 /* ===== wiring ===== */
 $("loginBtn").onclick = login;
+$("shortBtn").onclick = () => { show("scrShortDone"); confetti(40); };
 $("rater").addEventListener("keydown", (e) => { if (e.key === "Enter" && canStart()) login(); });
 ["adult", "agree"].forEach((id) => $(id).addEventListener("change", updateStart));
 document.querySelectorAll('input[name="grp"]').forEach((r) => r.addEventListener("change", updateStart));
